@@ -1,0 +1,85 @@
+
+services:
+  # 1. Frontend Service
+  frontend:
+    build:
+      context: ./frontend
+    container_name: frontend
+    restart: always
+    networks:
+      - college-network
+
+  # 2. Authentication Microservice
+  auth-service:
+    build:
+      context: ./services/auth
+    container_name: auth-service
+    restart: always
+    environment:
+      DB_HOST: mysql-db
+      DB_NAME: college_db
+      DB_USER: college_user
+      DB_PASSWORD: ${DB_PASSWORD}
+    depends_on:
+      mysql-db:
+        condition: service_healthy
+    networks:
+      - college-network
+
+  # 3. College Prediction Microservice
+  college-service:
+    build:
+      context: ./services/college
+    container_name: college-service
+    restart: always
+    networks:
+      - college-network
+
+  # 4. MySQL Database
+  mysql-db:
+    image: mysql:8.0
+    container_name: mysql-db
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD}
+      MYSQL_DATABASE: college_db
+      MYSQL_USER: college_user
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./database/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - 'mysqladmin ping -h localhost -p"$$MYSQL_ROOT_PASSWORD" --silent'
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    networks:
+      - college-network
+
+  # 5. Nginx API Gateway
+  gateway:
+    image: nginx:alpine
+    container_name: nginx-gateway
+    restart: always
+    ports:
+      - "80:80"
+    volumes:
+      - ./gateway/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - frontend
+      - auth-service
+      - college-service
+    networks:
+      - college-network
+
+# Persistent Database Storage
+volumes:
+  mysql-data:
+
+# Common Network
+networks:
+  college-network:
+    driver: bridge
