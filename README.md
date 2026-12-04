@@ -3,6 +3,7 @@ A college prediction web application converted into a containerized
 microservices architecture using Docker, Docker Compose, PHP, MySQL, and
 Nginx. The application supports user authentication and predicts
 eligible colleges based on student scores.
+
 Architecture
 The application contains five services:
 
